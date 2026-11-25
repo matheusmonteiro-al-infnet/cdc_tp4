@@ -1,0 +1,194 @@
+from typing import Callable
+from itertools import product
+from tabulate import tabulate
+
+BUFFER = 1024
+
+def menu(title:str, options:dict):
+    names = list(options)
+    while True:
+        print(f"\n{"="*5} {title} {"="*5}")
+        for i, name in enumerate(names, start=1):
+            print(f"{i} - {name}")
+        print("0 - Voltar")
+        choice = input("Opção: ")
+        if choice == "0":
+            return
+        if choice.isdigit() and 1 <= int(choice) <= len(names):
+            func = options[names[int(choice) - 1]]
+            func()
+        else:
+            print("Opção inválida")
+
+def average(values:list):
+    return sum(values) / len(values)
+
+def benchmark(axes:list, measure_fn:Callable[..., tuple], metrics:list, samples:int=5):
+    rows = []
+    for combo in product(*axes.values()):
+        results = []
+        for _ in range(samples):
+            results.append(measure_fn(*combo))
+        row = list(combo)
+        for i in range(len(metrics)):
+            values = [r[i] for r in results]
+            row.append(average(values))
+        rows.append(row)
+    headers = list(axes) + metrics
+    return rows, headers
+
+def print_table(title:str, rows:list, headers:dict, floatfmt:str=".2f"):
+    print(f"\n{title}")
+    print(tabulate(
+        rows,
+        headers=headers,
+        tablefmt="github",
+        floatfmt=floatfmt)
+    )
+
+class Heap:
+    def __init__(self, type="min"):
+        self.__type = type
+        self.__items = []
+        self.__comparisons = 0
+        self.__swaps = 0
+
+    def reset_counters(self):
+        self.__comparisons = 0
+        self.__swaps = 0
+
+    @property
+    def type(self):
+        return self.__type
+
+    @property
+    def items(self):
+        return self.__items
+
+    @property
+    def comparisons(self):
+        return self.__comparisons
+
+    @property
+    def swaps(self):
+        return self.__swaps
+
+    @property
+    def steps(self):
+        return self.__comparisons + self.__swaps
+
+    def __len__(self):
+        return len(self.__items)
+
+    def order(self, a, b):
+        if self.__type == "min":
+            return a < b
+        return a > b
+
+    def compare(self, i, j):
+        self.__comparisons += 1
+        return self.order(self.__items[i], self.__items[j])
+
+    def swap(self, i, j):
+        self.__items[i], self.__items[j] = self.__items[j], self.__items[i]
+        self.__swaps += 1
+
+    def push(self, value):
+        self.__items.append(value)
+        self.sift_up(len(self.__items) - 1)
+
+    def sift_up(self, i):
+        while i > 0:
+            parent = (i - 1) // 2
+            if self.compare(i, parent):
+                self.swap(i, parent)
+                i = parent
+            else:
+                break
+
+    def peek(self):
+        if len(self.__items) == 0:
+            return None
+        return self.__items[0]
+
+    def pop(self):
+        if len(self.__items) == 0:
+            return None
+        top = self.__items[0]
+        last = self.__items.pop()
+        if len(self.__items) > 0:
+            self.__items[0] = last
+            self.sift_down(0)
+        return top
+
+    def sift_down(self, i):
+        n = len(self.__items)
+        while True:
+            left = 2 * i + 1
+            right = 2 * i + 2
+            best = i
+            if left < n and self.compare(left, best):
+                best = left
+            if right < n and self.compare(right, best):
+                best = right
+            if best == i:
+                break
+            self.swap(i, best)
+            i = best
+
+    def build(self, values):
+        self.__items = list(values)
+        last_parent = (len(self.__items) - 2) // 2
+        for i in range(last_parent, -1, -1):
+            self.sift_down(i)
+
+    def is_valid(self):
+        for i in range(1, len(self.__items)):
+            parent = (i - 1) // 2
+            if self.order(self.__items[i], self.__items[parent]):
+                return False
+        return True
+
+    def __str__(self):
+        if len(self.items) == 0:
+            return "Heap vazia"
+        n = len(self.items)
+        width = max(len(str(v)) for v in self.items) + 1
+        col = {}
+        position = 0
+        stack = []
+        current = 0
+        while current < n or stack:
+            while current < n:
+                stack.append(current)
+                current = 2 * current + 1
+            current = stack.pop()
+            col[current] = position * width
+            position += 1
+            current = 2 * current + 2
+        lines = []
+        start = 0
+        size = 1
+        while start < n:
+            end = start + size
+            if end > n:
+                end = n
+            value_line = ""
+            link_line = ""
+            for i in range(start, end):
+                value_line += " " * (col[i] - len(value_line))
+                value_line += str(self.items[i])
+                left = 2 * i + 1
+                right = 2 * i + 2
+                if left < n:
+                    middle = (col[left] + col[i]) // 2
+                    link_line += " " * (middle - len(link_line)) + "/"
+                if right < n:
+                    middle = (col[i] + col[right]) // 2
+                    link_line += " " * (middle - len(link_line)) + "\\"
+            lines.append(value_line)
+            if link_line:
+                lines.append(link_line)
+            start = end
+            size *= 2
+        return "\n".join(lines)

@@ -2,8 +2,6 @@ from typing import Callable
 from itertools import product
 from tabulate import tabulate
 
-BUFFER = 1024
-
 def menu(title:str, options:dict):
     names = list(options)
     while True:
@@ -23,7 +21,7 @@ def menu(title:str, options:dict):
 def average(values:list):
     return sum(values) / len(values)
 
-def benchmark(axes:list, measure_fn:Callable[..., tuple], metrics:list, samples:int=5):
+def benchmark(axes:dict, measure_fn:Callable[..., tuple], metrics:list, samples:int=5):
     rows = []
     for combo in product(*axes.values()):
         results = []
@@ -37,7 +35,7 @@ def benchmark(axes:list, measure_fn:Callable[..., tuple], metrics:list, samples:
     headers = list(axes) + metrics
     return rows, headers
 
-def print_table(title:str, rows:list, headers:dict, floatfmt:str=".2f"):
+def print_table(title:str, rows:list, headers:list, floatfmt:str|list=".2f"):
     print(f"\n{title}")
     print(tabulate(
         rows,
@@ -47,8 +45,9 @@ def print_table(title:str, rows:list, headers:dict, floatfmt:str=".2f"):
     )
 
 class Heap:
-    def __init__(self, type="min"):
-        self.__type = type
+    def __init__(self, is_min=True, key=None):
+        self.__is_min = is_min
+        self.__key = key
         self.__items = []
         self.__comparisons = 0
         self.__swaps = 0
@@ -58,8 +57,8 @@ class Heap:
         self.__swaps = 0
 
     @property
-    def type(self):
-        return self.__type
+    def is_min(self):
+        return "mínima" if self.__is_min else "máxima"
 
     @property
     def items(self):
@@ -81,7 +80,10 @@ class Heap:
         return len(self.__items)
 
     def order(self, a, b):
-        if self.__type == "min":
+        if self.__key is not None:
+            a = self.__key(a)
+            b = self.__key(b)
+        if self.__is_min:
             return a < b
         return a > b
 

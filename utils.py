@@ -172,9 +172,7 @@ class Heap:
         start = 0
         size = 1
         while start < n:
-            end = start + size
-            if end > n:
-                end = n
+            end = min(start + size, n)
             value_line = ""
             link_line = ""
             for i in range(start, end):
@@ -193,4 +191,94 @@ class Heap:
                 lines.append(link_line)
             start = end
             size *= 2
+        return "\n".join(lines)
+
+class TrieNode:
+    def __init__(self):
+        self.children = {}
+        self.end = False
+        self.count = 0
+
+class Trie:
+    def __init__(self):
+        self.__root = TrieNode()
+        self.__steps = 0
+
+    def reset_counters(self):
+        self.__steps = 0
+
+    @property
+    def steps(self):
+        return self.__steps
+
+    def insert(self, sequence):
+        node = self.__root
+        node.count += 1
+        for piece in sequence:
+            if piece not in node.children:
+                node.children[piece] = TrieNode()
+            node = node.children[piece]
+            node.count += 1
+            self.__steps += 1
+        node.end = True
+
+    def find_node(self, prefix):
+        node = self.__root
+        for piece in prefix:
+            if piece not in node.children:
+                return None
+            node = node.children[piece]
+            self.__steps += 1
+        return node
+
+    def search(self, sequence):
+        node = self.find_node(sequence)
+        return node is not None and node.end
+
+    def starts_with(self, prefix):
+        return self.find_node(prefix) is not None
+
+    def count_prefix(self, prefix):
+        node = self.find_node(prefix)
+        if node is None:
+            return 0
+        return node.count
+
+    def autocomplete(self, prefix):
+        node = self.find_node(prefix)
+        if node is None:
+            return []
+        result = []
+        stack = [(node, list(prefix))]
+        while stack:
+            node, path = stack.pop()
+            if node.end:
+                result.append(path)
+            for piece, child in node.children.items():
+                stack.append((child, path + [piece]))
+        return result
+
+    def prefixes(self, k):
+        result = []
+        stack = [(self.__root, [])]
+        while stack:
+            node, path = stack.pop()
+            if len(path) == k:
+                result.append((path, node.count))
+                continue
+            for piece, child in node.children.items():
+                stack.append((child, path + [piece]))
+        return result
+
+    def __str__(self):
+        lines = []
+        stack = []
+        for piece, child in self.__root.children.items():
+            stack.append((child, piece, 0))
+        while stack:
+            node, piece, depth = stack.pop()
+            mark = " *" if node.end else ""
+            lines.append(f"{'  ' * depth}{piece} ({node.count}){mark}")
+            for child_piece, child in node.children.items():
+                stack.append((child, child_piece, depth + 1))
         return "\n".join(lines)

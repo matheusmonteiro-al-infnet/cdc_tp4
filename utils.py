@@ -1,7 +1,11 @@
+import socket
+import time
 from typing import Callable
 from itertools import product
 from collections import deque
 from tabulate import tabulate
+
+BUFFER = 1024
 
 def menu(title:str, options:dict):
     names = list(options)
@@ -388,3 +392,36 @@ class Graph:
         for v, neighbors in self.__adj.items():
             lines.append(f"{v}: {neighbors}")
         return "\n".join(lines)
+
+def log(addr, msg):
+    print(f"[{time.strftime("%H:%M:%S")}] {addr[0]}:{addr[1]} -> {msg}")
+
+def reply_echo(msg):
+    return f"ECO: {msg}"
+
+def open_tcp_server(host, port, label):
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind((host, port))
+    server.listen(1)
+    print(f"{label} em {host}:{port} (Ctrl + C para encerrar)")
+    return server
+
+def tcp_server(host, port, reply):
+    server = open_tcp_server(host, port, "Servidor TCP")
+    try:
+        while True:
+            conn, addr = server.accept()
+            print(f"Cliente conectado: {addr[0]}:{addr[1]}")
+            while True:
+                data = conn.recv(BUFFER)
+                if not data:
+                    break
+                msg = data.decode().strip()
+                log(addr, msg)
+                conn.sendall(reply(msg).encode())
+            conn.close()
+            print(f"Cliente desconectado: {addr[0]}:{addr[1]}")
+    except KeyboardInterrupt:
+        print("\nServidor encerrado")
+    server.close()

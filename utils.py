@@ -1,5 +1,6 @@
 from typing import Callable
 from itertools import product
+from collections import deque
 from tabulate import tabulate
 
 def menu(title:str, options:dict):
@@ -281,4 +282,109 @@ class Trie:
             lines.append(f"{'  ' * depth}{piece} ({node.count}){mark}")
             for child_piece, child in node.children.items():
                 stack.append((child, child_piece, depth + 1))
+        return "\n".join(lines)
+
+class Graph:
+    def __init__(self):
+        self.__adj = {}
+        self.__visits = 0
+        self.__edge_checks = 0
+
+    def reset_counters(self):
+        self.__visits = 0
+        self.__edge_checks = 0
+
+    @property
+    def adj(self):
+        return self.__adj
+
+    @property
+    def visits(self):
+        return self.__visits
+
+    @property
+    def edge_checks(self):
+        return self.__edge_checks
+
+    @property
+    def steps(self):
+        return self.__visits + self.__edge_checks
+
+    def add_node(self, v):
+        if v not in self.__adj:
+            self.__adj[v] = []
+
+    def add_edge(self, u, v):
+        self.add_node(u)
+        self.add_node(v)
+        self.__adj[u].append(v)
+        self.__adj[v].append(u)
+
+    def bfs(self, start):
+        visited = {start}
+        queue = deque([start])
+        order = []
+        while queue:
+            node = queue.popleft()
+            order.append(node)
+            self.__visits += 1
+            for neighbor in self.__adj[node]:
+                self.__edge_checks += 1
+                if neighbor not in visited:
+                    visited.add(neighbor)
+                    queue.append(neighbor)
+        return order
+
+    def dfs(self, start):
+        visited = set()
+        stack = [start]
+        order = []
+        while stack:
+            node = stack.pop()
+            if node in visited:
+                continue
+            visited.add(node)
+            order.append(node)
+            self.__visits += 1
+            for neighbor in self.__adj[node]:
+                self.__edge_checks += 1
+                if neighbor not in visited:
+                    stack.append(neighbor)
+        return order
+
+    def components(self):
+        visited = set()
+        result = []
+        for v in self.__adj:
+            if v not in visited:
+                component = self.dfs(v)
+                visited.update(component)
+                result.append(component)
+        return result
+
+    def has_cycle(self):
+        visited = set()
+        for start in self.__adj:
+            if start in visited:
+                continue
+            stack = [(start, None)]
+            while stack:
+                node, parent = stack.pop()
+                if node in visited:
+                    continue
+                visited.add(node)
+                for neighbor in self.__adj[node]:
+                    if neighbor not in visited:
+                        stack.append((neighbor, node))
+                    elif neighbor != parent:
+                        return True
+        return False
+
+    def is_tree(self):
+        return len(self.components()) == 1 and not self.has_cycle()
+
+    def __str__(self):
+        lines = []
+        for v, neighbors in self.__adj.items():
+            lines.append(f"{v}: {neighbors}")
         return "\n".join(lines)
